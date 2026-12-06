@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MiniVoxel — 生存與終界龍</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="damage-flash"></div>
+
+  <!-- 中央十字準心與挖掘進度條 -->
+  <div id="crosshair" class="hidden" aria-hidden="true"></div>
+  <div id="mining-progress-wrap" class="mining-wrap hidden">
+    <div id="mining-progress-fill" class="mining-fill"></div>
+  </div>
+
+  <!-- 左上角狀態列（生命值 + 裝備 + 主線任務） -->
+  <div id="hud-top-left" class="hud-panel hidden">
+    <div class="hud-header-row">
+      <span class="hud-title">MiniVoxel 生存</span>
+      <span id="mode-badge" class="badge">生存模式</span>
+    </div>
+    <div class="hp-row">
+      <span class="hp-label">HP</span>
+      <div class="hp-bar-bg"><div id="hp-bar-fill" class="hp-bar-fill"></div></div>
+      <span id="hp-text" class="mono">20/20</span>
+    </div>
+    <div id="tools-display" class="tools-row">裝備：空手 · 鐵礦 ×0 · 減傷 0%</div>
+    <div id="food-display" class="food-row">食物：<kbd>Z</kbd>豬排×0 <kbd>X</kbd>羊排×0 <kbd>V</kbd>雞腿×0 <kbd>G</kbd>金蘋果×0 · 圖騰×0</div>
+    <div id="buff-display" class="buff-row hidden"></div>
+    <div class="quest-box">
+      <div class="quest-title">主線任務</div>
+      <div id="quest-text" class="quest-text">收集終界核心 (0/3)</div>
+    </div>
+    <div id="speedrun-timer" class="speedrun-timer hidden">計時：00:00.0</div>
+    <div id="coords-display" class="mono coords-small">X: 0 Y: 0 Z: 0</div>
+  </div>
+
+  <!-- 終界龍 Boss 血條 -->
+  <div id="boss-hud" class="boss-hud hidden">
+    <div class="boss-name">終界龍 · Ender Dragon</div>
+    <div class="boss-bar-bg"><div id="boss-bar-fill" class="boss-bar-fill"></div></div>
+  </div>
+
+  <!-- 右上角快捷提示 -->
+  <div id="hud-top-right" class="hud-panel hidden">
+    <div class="controls-mini">
+      <span><kbd>WASD</kbd> 移動</span>
+      <span><kbd>Shift</kbd> 蹲下防掉落</span>
+      <span><kbd>C</kbd> 合成選單</span>
+      <span><kbd>按住左鍵</kbd> 挖掘/攻擊</span>
+      <span><kbd>右鍵</kbd> 放置/工作檯/祭壇</span>
+      <span><kbd>P</kbd> 存檔</span>
+    </div>
+  </div>
+
+  <!-- 底部方塊快捷欄 -->
+  <div id="hotbar" class="hidden" role="toolbar" aria-label="方塊選擇列"></div>
+
+  <!-- 手機版虛擬觸控介面 -->
+  <div id="mobile-controls" class="hidden">
+    <div id="joystick-zone" class="joystick-zone">
+      <div id="joystick-base" class="joystick-base">
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
+    </div>
+
+    <div class="mobile-top-actions">
+      <button id="m-btn-craft" class="m-pill">背包/合成</button>
+      <button id="m-btn-eat" class="m-pill">吃食物</button>
+      <button id="m-btn-pearl" class="m-pill">珍珠</button>
+      <button id="m-btn-egg" class="m-pill">龍蛋</button>
+    </div>
+
+    <div class="mobile-actions">
+      <button id="m-btn-mine" class="m-btn m-btn-mine">挖 / 打</button>
+      <button id="m-btn-place" class="m-btn m-btn-place">放 / 用</button>
+      <button id="m-btn-jump" class="m-btn m-btn-jump">跳躍</button>
+      <button id="m-btn-crouch" class="m-btn m-btn-crouch">蹲下</button>
+    </div>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- 合成與背包視窗 -->
+  <div id="crafting-modal" class="overlay hidden">
+    <div class="overlay-card crafting-card">
+      <h2 id="crafting-title">背包與合成</h2>
+      <p id="crafting-subtitle" class="subtitle">點擊背包方塊可替換至目前選中的 9 格快捷欄</p>
+      <div class="backpack-section">
+        <div class="section-label">背包物品（點擊裝備至目前快捷欄格位）</div>
+        <div id="backpack-grid" class="backpack-grid"></div>
+      </div>
+      <div class="section-label" style="margin-top:10px;">合成配方</div>
+      <div id="recipe-tabs" class="recipe-tabs"></div>
+      <div id="recipe-list" class="recipe-list"></div>
+      <div class="overlay-actions">
+        <button id="close-crafting-btn" class="btn-primary">返回遊戲</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 開始 / 暫停 / 死亡 / 勝利覆蓋層 -->
+  <div id="overlay" class="overlay">
+    <div class="overlay-card">
+      <div id="overlay-logo" class="logo-cube"></div>
+      <h1 id="overlay-title">MiniVoxel</h1>
+      <p id="overlay-subtitle" class="subtitle">簡約極簡風 3D 生存冒險 · 終界龍主線</p>
+      <div class="guide-grid">
+        <div class="guide-item"><kbd>W A S D</kbd><span>移動 / 游泳</span></div>
+        <div class="guide-item"><kbd>左鍵</kbd><span>挖掘方塊 / 攻擊怪物與龍</span></div>
+        <div class="guide-item"><kbd>右鍵</kbd><span>放置方塊 / 啟動終界祭壇</span></div>
+        <div class="guide-item"><kbd>1–8 / 滾輪</kbd><span>切換方塊</span></div>
+        <div class="guide-item"><kbd>主線</kbd><span>打怪或挖發光石集 3 顆核心</span></div>
+        <div class="guide-item"><kbd>紫色光柱</kbd><span>前往終界祭壇挑戰終界龍</span></div>
+      </div>
+      <div class="mode-selector">
+        <label class="mode-option"><input type="radio" name="gamemode" value="normal" checked /> 一般生存</label>
+        <label class="mode-option hardcore"><input type="radio" name="gamemode" value="hardcore" /> 極限模式（無法復活）</label>
+        <label class="mode-option speedrun"><input type="radio" name="gamemode" value="speedrun" /> 速通模式（龍20倍血）</label>
+        <label class="mode-option speedrun"><input type="radio" name="gamemode" value="double_speedrun" /> 雙重速通（龍+伏首者）</label>
+      </div>
+      <div class="overlay-actions">
+        <button id="play-btn" class="btn-primary">點擊進入世界</button>
+        <button id="reset-btn" class="btn-secondary">重新生成地形</button>
+      </div>
+      <p id="status-msg" class="subtitle" style="margin-top: 12px; color: #dc2626; display: none;"></p>
+    </div>
+  </div>
+
+  <script>
+    if (location.protocol === "file:") {
+      const msg = document.getElementById("status-msg");
+      msg.style.display = "block";
+      msg.textContent = "偵測到使用 file:// 直接開啟，請雙擊資料夾內的 start.bat 透過本地伺服器啟動遊戲。";
+    }
+    window.addEventListener("error", (e) => {
+      const msg = document.getElementById("status-msg");
+      if (msg && !window.__minivoxelReady) {
+        msg.style.display = "block";
+        msg.textContent = "載入失敗：" + (e.message || "請確認網路連線（需載入 Three.js）並透過 start.bat 開啟。");
+      }
+    });
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
