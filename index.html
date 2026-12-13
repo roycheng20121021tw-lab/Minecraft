@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>MiniVoxel — 生存與終界龍</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/three@0.149.0/build/three.min.js';document.head.appendChild(s);"></script>
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -137,8 +137,21 @@
       const msg = document.getElementById("status-msg");
       if (msg && !window.__minivoxelReady) {
         msg.style.display = "block";
-        msg.textContent = "載入失敗：" + (e.message || "請確認網路連線（需載入 Three.js）。");
+        msg.textContent = "載入失敗：" + (e.message || "請確認網路連線或 src/ 資料夾是否完整上傳。");
       }
+    });
+    window.addEventListener("DOMContentLoaded", () => {
+      setTimeout(() => {
+        if (!window.__minivoxelReady) {
+          const msg = document.getElementById("status-msg");
+          if (msg) {
+            msg.style.display = "block";
+            msg.textContent = typeof THREE === "undefined"
+              ? "Three.js 載入失敗，請檢查網路連線。"
+              : "遊戲腳本未完成載入，請確認 GitHub 倉庫內有上傳完整的 src/ 資料夾，並重新整理 (Ctrl+F5)。";
+          }
+        }
+      }, 1500);
     });
   </script>
   <script defer src="src/noise.js"></script>
